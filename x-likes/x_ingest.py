@@ -8,7 +8,7 @@ x_ingest.py —— 把油猴脚本导出的 x_*.json 入库到 Obsidian 目录�
 流程：
   下载文件夹里出现 x_*.json
     -> 下载图片/视频到  <vault>/<年>/media/   （所有媒体平铺，文件名带贴文 id，不会重名）
-    -> 生成 markdown 到 <vault>/<年>/
+    -> 生成 markdown 到 <vault>/<年>/<分类>/
     -> 把原始 json 归档到 <vault>/_raw/<年>/    （以后可以随时重新生成 md）
 
 用法：
@@ -128,9 +128,14 @@ def ingest(data, vault, force=False):
     posted = parse_dt(data.get("time")) or saved
     year = (posted if YEAR_BY == "posted" else saved).year
 
+    # 按分类入库
+    category = (data.get("category") or "默认").strip() or "默认"
+    category = re.sub(r'[\\/:*?"<>|]', "_", category)
+
     year_dir = vault / str(year)
+    cat_dir = year_dir / category
     media_dir = year_dir / "media"
-    md_path = year_dir / f"{posted:%Y-%m-%d}_{handle}_{tid}.md"
+    md_path = cat_dir / f"{posted:%Y-%m-%d}_{handle}_{tid}.md"
 
     quoted = data.get("quoted") or None
     jobs, notes = plan_media(tid, "", data.get("media") or [], data.get("images") or [])
@@ -201,7 +206,7 @@ def ingest(data, vault, force=False):
             body += ["", callout("warning", f"部分媒体{WARN}", [f"- {p}" for p in problems])]
 
         body += ["", f"[在 X 打开]({data.get('url')})", ""]
-        year_dir.mkdir(parents=True, exist_ok=True)
+        cat_dir.mkdir(parents=True, exist_ok=True)
         md_path.write_text("\n".join(fm + body), encoding="utf-8", newline="\n")
 
     n_img = sum(1 for k, _, ok in main_res + q_res if k == "img" and ok)
